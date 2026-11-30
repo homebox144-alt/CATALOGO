@@ -133,6 +133,12 @@ footer a{color:#fff;font-weight:600;text-decoration:none;border-bottom:1px solid
 .err b{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:6px}
 .err .cta{margin-top:14px}
 .info{font-size:.78rem;color:var(--muted);margin:0 0 8px}
+.fld.bad{border-color:#E5484D;outline:2px solid rgba(229,72,77,.25)}.fld.bad::placeholder{color:#E5484D}
+.dlv{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-radius:12px}
+.dlv button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:12px 8px;font-size:.88rem;font-weight:600;min-height:46px}
+.dlv button[aria-checked=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dlv.bad{outline:2px solid rgba(229,72,77,.45);outline-offset:3px}
+.fld[hidden]{display:none}
 .step button:disabled{opacity:.35;cursor:default}
 .media img.ld{opacity:0}.media img{transition:opacity .25s}
 
@@ -183,8 +189,13 @@ footer a{color:#fff;font-weight:600;text-decoration:none;border-bottom:1px solid
   <div class="pb" id="list"></div>
   <div class="pf">
     <div class="tot"><span>Total</span><b id="tt"></b></div>
-    <input class="fld" id="nm" placeholder="Tu nombre" autocomplete="name">
-    <textarea class="fld" id="note" rows="2" placeholder="Dirección o comentarios (opcional)" style="resize:none"></textarea>
+    <input class="fld" id="nm" placeholder="Tu nombre y apellido *" autocomplete="name">
+    <div class="dlv" id="dlv" role="radiogroup" aria-label="Forma de entrega">
+      <button type="button" role="radio" aria-checked="false" data-dlv="Retiro en HomeBox">Retiro en HomeBox</button>
+      <button type="button" role="radio" aria-checked="false" data-dlv="Envío a domicilio">Envío a domicilio</button>
+    </div>
+    <input class="fld" id="addr" placeholder="Dirección de entrega (calle, número, barrio, ciudad) *" autocomplete="street-address" hidden>
+    <textarea class="fld" id="note" rows="2" placeholder="Comentarios (opcional)" style="resize:none"></textarea>
     <a class="cta wa" id="send" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.2-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6c-.2.2-.3.4-.1.7.5.8 1.2 1.5 2 2 .8.5 1.3.6 1.5.4l.8-1c.2-.3.4-.2.6-.1l2 1c.3.1.4.2.5.3.1.2.1.8-.2 1.5Z"></path></svg>Enviar pedido por WhatsApp</a>
     <p class="note">¿No se abre WhatsApp? <button class="link" id="copy">Copiá tu pedido</button> y envialo al +595 981 123200.</p>
     <button class="link" id="clear">Vaciar pedido</button>
@@ -323,14 +334,33 @@ $('close').onclick=()=>$('sheet').classList.remove('open');
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('sheet').classList.remove('open')});
 $('clear').onclick=()=>{cart={};save();grid();bar();list();$('sheet').classList.remove('open')};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('lb').classList.remove('open');$('sheet').classList.remove('open')}});
-function orderMsg(){const ids=Object.keys(cart),nm=$('nm').value.trim();
- let m='Hola, soy '+(nm||'un cliente')+'. Quiero hacer este pedido de HomeBox:\n\n';
- ids.forEach(id=>{const x=BY[id];m+=`• ${cart[id]} x ${x.n}${x.d?' ('+x.d+')':''} [${x.cod}] - ${gs(cart[id]*x.p)}\n`});
- m+=`\nTotal: ${gs(totals().t)}`;const nt=$('note').value.trim();if(nt)m+=`\n\n${nt}`;return m}
-function updSend(){const a=$('send'),has=Object.keys(cart).length>0;a.href=has?'https://wa.me/'+WA_PHONE+'?text='+encodeURIComponent(orderMsg()):'#';a.classList.toggle('off',!has)}
-$('send').addEventListener('click',e=>{if(!Object.keys(cart).length)e.preventDefault()});
+function orderRef(){const d=new Date(),z=n=>String(n).padStart(2,'0');return z(d.getDate())+z(d.getMonth()+1)+'-'+z(d.getHours())+z(d.getMinutes())}
+let dlv='';
+function orderMsg(){const ids=Object.keys(cart),nm=$('nm').value.trim(),nt=$('note').value.trim(),ad=$('addr').value.trim(),{n,t}=totals();
+ let m='*NUEVO PEDIDO · CATÁLOGO HOMEBOX*\nPedido N.º '+orderRef()+'\n\n';
+ m+='*Cliente:* '+(nm||'(sin nombre)')+'\n';
+ if(dlv)m+='*Entrega:* '+dlv+'\n';
+ if(dlv==='Envío a domicilio'&&ad)m+='*Dirección:* '+ad+'\n';
+ if(nt)m+='*Comentarios:* '+nt+'\n';
+ m+='\n*Productos*\n';
+ ids.forEach((id,i)=>{const x=BY[id],q=cart[id];
+  m+=`${i+1}. *${x.n}*\n   ${x.d?x.d+' · ':''}Cód. ${x.cod}\n   ${q} x ${gs(x.p)} = ${gs(q*x.p)}\n\n`});
+ m+=`*TOTAL (${n} ${n===1?'artículo':'artículos'}): ${gs(t)}*\n\n`;
+ m+='Quedo atento/a a la confirmación de disponibilidad y forma de pago. ¡Gracias!';
+ return m}
+function updSend(){const a=$('send'),has=Object.keys(cart).length>0;a.href=has?'https://wa.me/'+WA_PHONE+'?text='+encodeURIComponent(orderMsg()):'#';a.classList.toggle('off',!has);if($('nm').value.trim())$('nm').classList.remove('bad')}
+const needName=()=>{
+ if(!$('nm').value.trim()){$('nm').classList.add('bad');$('nm').placeholder='Escribí tu nombre para enviar el pedido';$('nm').focus();return true}
+ if(!dlv){$('dlv').classList.add('bad');$('dlv').querySelector('button').focus();return true}
+ if(dlv==='Envío a domicilio'&&!$('addr').value.trim()){$('addr').classList.add('bad');$('addr').placeholder='Escribí la dirección de entrega';$('addr').focus();return true}
+ return false};
+$('dlv').addEventListener('click',e=>{const b=e.target.closest('button[data-dlv]');if(!b)return;dlv=b.dataset.dlv;
+ [...$('dlv').children].forEach(c=>c.setAttribute('aria-checked',c===b?'true':'false'));$('dlv').classList.remove('bad');
+ $('addr').hidden=dlv!=='Envío a domicilio';if(!$('addr').hidden&&!$('addr').value.trim())$('addr').focus();updSend()});
+$('addr').addEventListener('input',()=>{if($('addr').value.trim())$('addr').classList.remove('bad');updSend()});
+$('send').addEventListener('click',e=>{if(!Object.keys(cart).length||needName()){e.preventDefault();return}updSend()});
 $('nm').addEventListener('input',updSend);$('note').addEventListener('input',updSend);
-$('copy').onclick=async()=>{const m=orderMsg();let ok=false;try{await navigator.clipboard.writeText(m);ok=true}catch(e){}
+$('copy').onclick=async()=>{if(needName())return;const m=orderMsg();let ok=false;try{await navigator.clipboard.writeText(m);ok=true}catch(e){}
  if(!ok){const t=document.createElement('textarea');t.value=m;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{ok=document.execCommand('copy')}catch(e){}t.remove()}
  $('copy').textContent=ok?'¡Pedido copiado!':'No se pudo copiar';setTimeout(()=>{$('copy').textContent='Copiá tu pedido'},2500)};
 // vuelve a leer la planilla si el cliente regresa a la pestaña después de 5 minutos
