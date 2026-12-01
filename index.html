@@ -236,7 +236,8 @@ function parseCSV(t){const rows=[];let row=[],f='',q=false;
  if(f!==''||row.length){row.push(f);rows.push(row)}
  return rows}
 const ALIAS={cod:['codigo','cod','sku'],n:['titulo','nombre','producto','articulo'],d:['detalle','variante','descripcion'],cat:['categoria','rubro'],p:['precio','precio gs','precio ₲'],k:['unidades','stock','cantidad','disponible'],u:['foto','imagen','image','link foto']};
-const num=v=>parseInt(String(v||'').replace(/\D/g,''),10)||0;
+// lee números de la planilla: "1", "1,00", "1.0", "₲ 75.000", "75.000,00" (descarta decimales)
+const num=v=>{let s=String(v||'').replace(/[^\d.,]/g,'');s=s.replace(/[.,]\d{1,2}$/,'');return parseInt(s.replace(/[.,]/g,''),10)||0};
 function driveImg(u,w){u=String(u||'').trim();if(!u)return'';
  const m=u.match(/[?&]id=([\w-]{10,})/)||u.match(/\/d\/([\w-]{10,})/);
  return m?'https://lh3.googleusercontent.com/d/'+m[1]+'=w'+w:(/^https?:\/\//.test(u)?u:'')}
